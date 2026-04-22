@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Daily Reset">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Daily Reset</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --paper: #f5f0e8;
+    --accent: #c4622d;
+    --muted: #8a7f72;
+    --line: #d8d0c4;
+    --green: #4a7c59;
+    --card: #faf7f2;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body { height: 100%; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: calc(1.5rem + var(--safe-top)) 1rem calc(2rem + var(--safe-bottom));
+    overscroll-behavior: none;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 640px;
+    width: 100%;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    margin-bottom: 1.75rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .eyebrow {
+    font-size: 0.6rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 6vw, 2.6rem);
+    font-weight: 400;
+    line-height: 1.1;
+  }
+
+  h1 em { color: var(--accent); font-style: italic; }
+
+  .date-line {
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-top: 0.6rem;
+    letter-spacing: 0.08em;
+  }
+
+  /* STREAK */
+  .streak-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+
+  .streak-count {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    color: var(--accent);
+  }
+
+  /* PHASE TABS */
+  .phase-tabs {
+    display: flex;
+    margin-bottom: 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .phase-tab {
+    flex: 1;
+    padding: 0.65rem 0.4rem 0.5rem;
+    background: transparent;
+    border: none;
+    border-right: 1px solid var(--line);
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    position: relative;
+  }
+
+  .phase-tab:last-child { border-right: none; }
+  .phase-tab.active { background: var(--ink); color: var(--paper); }
+
+  .phase-tab .icon { font-size: 1rem; }
+
+  .phase-badge {
+    position: absolute;
+    top: 4px; right: 6px;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    display: none;
+  }
+
+  .phase-badge.show { display: block; }
+
+  /* SECTION */
+  .section { display: none; animation: fadeUp 0.28s ease; }
+  .section.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .section-intro {
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 1.75;
+    margin-bottom: 1.25rem;
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--accent);
+  }
+
+  /* STEPS */
+  .step-list { display: flex; flex-direction: column; gap: 0.6rem; }
+
+  .step {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0.9rem 1rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    cursor: pointer;
+    transition: box-shadow 0.15s, opacity 0.2s;
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .step::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform 0.3s ease;
+  }
+
+  .step.done::before { transform: scaleY(1); background: var(--green); }
+  .step.done { opacity: 0.55; }
+  .step.expanded { box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+
+  .step-check {
+    width: 22px; height: 22px;
+    border: 1.5px solid var(--line);
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    font-size: 0.72rem;
+    background: white;
+  }
+
+  .step.done .step-check { background: var(--green); border-color: var(--green); color: white; }
+
+  .step-body { flex: 1; min-width: 0; }
+
+  .step-title {
+    font-size: 0.78rem;
+    font-weight: 400;
+    letter-spacing: 0.03em;
+    color: var(--ink);
+    margin-bottom: 0.2rem;
+  }
+
+  .step-desc {
+    font-size: 0.67rem;
+    color: var(--muted);
+    line-height: 1.65;
+    display: none;
+  }
+
+  .step.expanded .step-desc { display: block; }
+
+  .step-time {
+    font-size: 0.58rem;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+
+  /* TIMER */
+  .timer-block {
+    display: none;
+    margin-top: 0.7rem;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .step.expanded .timer-block { display: flex; }
+
+  .timer-display {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    color: var(--ink);
+    min-width: 55px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .timer-display.running { color: var(--accent); }
+  .timer-display.done-flash { color: var(--green); }
+
+  .timer-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.35rem 0.7rem;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .timer-btn:active { opacity: 0.7; }
+
+  /* JOURNAL */
+  .journal-block { display: none; margin-top: 0.7rem; }
+  .step.expanded .journal-block { display: block; }
+
+  .journal-block textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    font-family: 'Playfair Display', serif;
+    font-size: 0.9rem;
+    font-style: italic;
+    color: var(--ink);
+    resize: none;
+    outline: none;
+    line-height: 1.8;
+    padding: 0.2rem 0;
+    min-height: 56px;
+  }
+
+  .journal-block textarea::placeholder { color: var(--line); }
+
+  /* MARK DONE BUTTON */
+  .mark-done-btn {
+    display: none;
+    margin-top: 0.85rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 0.4rem 0.9rem;
+    background: transparent;
+    color: var(--green);
+    border: 1px solid var(--green);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .mark-done-btn:active { background: var(--green); color: white; }
+  .step.expanded .mark-done-btn { display: inline-block; }
+  .step.done .mark-done-btn { display: none; }
+
+  /* PROGRESS */
+  .progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1.25rem 0 0.4rem;
+  }
+
+  .progress-bar {
+    flex: 1;
+    height: 3px;
+    background: var(--line);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--green);
+    transition: width 0.4s ease;
+    border-radius: 2px;
+  }
+
+  .progress-label {
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+
+  /* COMPLETE BANNER */
+  .complete-banner {
+    display: none;
+    text-align: center;
+    padding: 1.5rem;
+    border: 1px solid var(--green);
+    border-radius: 8px;
+    margin-top: 1rem;
+    animation: fadeUp 0.4s ease;
+    background: rgba(74, 124, 89, 0.04);
+  }
+
+  .complete-banner.show { display: block; }
+
+  .complete-banner h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.3rem;
+    font-weight: 400;
+    color: var(--green);
+    margin-bottom: 0.4rem;
+  }
+
+  .complete-banner p {
+    font-size: 0.67rem;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  /* MOOD */
+  .divider { height: 1px; background: var(--line); margin: 1.5rem 0; }
+
+  .decomp-section {
+    padding: 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--card);
+    margin-top: 1rem;
+  }
+
+  .decomp-label {
+    font-size: 0.58rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.6rem;
+  }
+
+  .decomp-question {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.95rem;
+    margin-bottom: 0.85rem;
+    color: var(--ink);
+  }
+
+  .mood-row { display: flex; gap: 0.35rem; margin-bottom: 0.4rem; }
+
+  .mood-btn {
+    flex: 1;
+    padding: 0.45rem 0;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 1.05rem;
+    transition: all 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mood-btn.selected {
+    border-color: var(--accent);
+    background: rgba(196, 98, 45, 0.07);
+    transform: scale(1.12);
+  }
+
+  .mood-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.56rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* AFFIRMATION */
+  .affirmation {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-size: 0.88rem;
+    color: var(--muted);
+    text-align: center;
+    margin: 1.75rem 0 0.5rem;
+    line-height: 1.65;
+    padding: 0 0.5rem;
+  }
+
+  /* RESET ALL */
+  .reset-day-btn {
+    display: block;
+    margin: 1.5rem auto 0;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 0.4rem 1rem;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .reset-day-btn:active { border-color: var(--accent); color: var(--accent); }
+
+  .footnote {
+    text-align: center;
+    font-size: 0.57rem;
+    color: var(--line);
+    margin-top: 1.5rem;
+    letter-spacing: 0.06em;
+    line-height: 1.8;
+  }
+
+  /* Install prompt */
+  .install-prompt {
+    display: none;
+    position: fixed;
+    bottom: calc(1.5rem + var(--safe-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 8px;
+    padding: 0.8rem 1.2rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.05em;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+    z-index: 100;
+    max-width: 340px;
+    width: calc(100% - 2rem);
+  }
+
+  .install-prompt.hidden { display: none !important; }
+
+  .install-text { flex: 1; line-height: 1.5; }
+
+  .install-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 0.4rem 0.7rem;
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .install-dismiss {
+    cursor: pointer;
+    opacity: 0.5;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="eyebrow">Personal Reset Protocol</div>
+    <h1>The <em>Daily Reset</em></h1>
+    <div class="date-line" id="dateDisplay">—</div>
+    <div class="streak-bar">
+      <span class="streak-count" id="streakCount">0</span>
+      <span>day streak</span>
+      <span style="margin-left:0.25rem">🔥</span>
+    </div>
+  </header>
+
+  <div class="phase-tabs">
+    <button class="phase-tab active" onclick="switchPhase('morning')" id="tab-morning">
+      <span class="icon">☀️</span>Morning
+      <span class="phase-badge" id="badge-morning"></span>
+    </button>
+    <button class="phase-tab" onclick="switchPhase('midday')" id="tab-midday">
+      <span class="icon">⚖️</span>Midday
+      <span class="phase-badge" id="badge-midday"></span>
+    </button>
+    <button class="phase-tab" onclick="switchPhase('evening')" id="tab-evening">
+      <span class="icon">🌙</span>Evening
+      <span class="phase-badge" id="badge-evening"></span>
+    </button>
+  </div>
+
+  <!-- MORNING -->
+  <div class="section active" id="section-morning">
+    <div class="section-intro">
+      Before the hospital, before the cases — claim five minutes that belong only to you. This anchors your identity beyond any single role.
+    </div>
+    <div class="step-list" id="steps-morning"></div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="prog-morning" style="width:0%"></div></div>
+      <div class="progress-label" id="prog-label-morning">0 / 0</div>
+    </div>
+    <div class="complete-banner" id="complete-morning">
+      <h2>Morning anchored.</h2>
+      <p>You've set the container for the day. Whatever comes — evaluations, administration, family — you have a center.</p>
+    </div>
+    <div class="divider"></div>
+    <div class="decomp-section">
+      <div class="decomp-label">Morning Check-in</div>
+      <div class="decomp-question">How are you walking in today?</div>
+      <div class="mood-row" id="mood-morning"></div>
+      <div class="mood-labels"><span>Depleted</span><span>Centered</span><span>Charged</span></div>
+    </div>
+  </div>
+
+  <!-- MIDDAY -->
+  <div class="section" id="section-midday">
+    <div class="section-intro">
+      A brief circuit-breaker between clinical decisions and administrative demands. Even 8 minutes creates a meaningful reset.
+    </div>
+    <div class="step-list" id="steps-midday"></div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="prog-midday" style="width:0%"></div></div>
+      <div class="progress-label" id="prog-label-midday">0 / 0</div>
+    </div>
+    <div class="complete-banner" id="complete-midday">
+      <h2>Midday reset complete.</h2>
+      <p>The afternoon is a fresh start. Clinical complexity and administrative load are real — but so is your capacity to meet them.</p>
+    </div>
+  </div>
+
+  <!-- EVENING -->
+  <div class="section" id="section-evening">
+    <div class="section-intro">
+      The hardest part: leaving the cases, the liability, the institutional weight — at the door. Your family needs the person, not the psychiatrist.
+    </div>
+    <div class="step-list" id="steps-evening"></div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="prog-evening" style="width:0%"></div></div>
+      <div class="progress-label" id="prog-label-evening">0 / 0</div>
+    </div>
+    <div class="complete-banner" id="complete-evening">
+      <h2>You're off the clock.</h2>
+      <p>The hospital is in good hands. The cases will be there tomorrow. Tonight you're just Dad.</p>
+    </div>
+    <div class="divider"></div>
+    <div class="decomp-section">
+      <div class="decomp-label">Evening Check-out</div>
+      <div class="decomp-question">How did today land?</div>
+      <div class="mood-row" id="mood-evening"></div>
+      <div class="mood-labels"><span>Rough</span><span>Okay</span><span>Good</span></div>
+    </div>
+  </div>
+
+  <p class="affirmation" id="affirmation">—</p>
+  <button class="reset-day-btn" onclick="confirmReset()">↺ New Day</button>
+  <div class="footnote">Works offline · Data saved locally · Tap step to expand</div>
+</div>
+
+<!-- Install prompt -->
+<div class="install-prompt hidden" id="installPrompt">
+  <div class="install-text">Add Daily Reset to your home screen for quick access.</div>
+  <button class="install-btn" id="installBtn">Install</button>
+  <span class="install-dismiss" onclick="dismissInstall()">✕</span>
+</div>
+
+<script>
+const STEPS = {
+  morning: [
+    { title:"Physiological anchor", desc:"Splash cold water on your face or step outside for 60 seconds of natural light. Signals your nervous system: day has started.", time:"1 min", hasTimer:true, timerSec:60 },
+    { title:"One deliberate breath", desc:"4 counts in through the nose, hold 4, out 6. Just three cycles. You're not meditating — you're resetting your vagal tone.", time:"1 min", hasTimer:true, timerSec:75 },
+    { title:"Name today's single priority", desc:"Not a list. One thing. If today were cut short, what matters most?", time:"2 min", hasJournal:true, placeholder:"Today, the one thing is..." },
+    { title:"Set a role boundary", desc:"Remind yourself: you are a person who happens to be a CEO and a psychiatrist. Not the other way around.", time:"30 sec" }
+  ],
+  midday: [
+    { title:"Physical break (non-negotiable)", desc:"Leave your office. Walk to a window, outside, anywhere. No phone. The break has to involve actual movement.", time:"3 min", hasTimer:true, timerSec:180 },
+    { title:"Cognitive offload", desc:"Jot down anything unresolved that's taking up background RAM. Getting it onto paper frees working memory.", time:"3 min", hasJournal:true, placeholder:"Things circling in my head right now..." },
+    { title:"Eat something, hydrate", desc:"Metabolic depletion degrades clinical judgment. Not optional.", time:"5 min" }
+  ],
+  evening: [
+    { title:"The commute transition", desc:"During the drive home: no calls, no podcasts. Silence or music only. This is decompression time, not productivity time.", time:"Commute" },
+    { title:"Threshold ritual", desc:"At your door: physically pause. One slow breath. Say internally: 'I'm home now.' Change clothes if possible — it's a surprisingly powerful context switch.", time:"2 min" },
+    { title:"Contain the residue", desc:"Write down one thing from today that's still rattling around. It doesn't have to be resolved — just contained.", time:"2 min", hasJournal:true, placeholder:"What I'm setting down for tonight..." },
+    { title:"Deliberate presence", desc:"First 15 minutes home: phone face-down, fully present with your family. No briefing, no updates. Just be there.", time:"15 min", hasTimer:true, timerSec:900 },
+    { title:"End-of-day acknowledgment", desc:"Name one thing you did well today. Not big — anything. This counters the negativity bias that comes with high-stakes work.", time:"1 min", hasJournal:true, placeholder:"One thing I did well today..." }
+  ]
+};
+
+const AFFIRMATIONS = [
+  "The most complex systems still require a human at the center.",
+  "Sustainable leadership is an act of self-preservation, not selfishness.",
+  "You cannot pour from an empty vessel. This ritual is the refill.",
+  "Complexity is your professional home. Simplicity is your personal refuge.",
+  "The cases will be there tomorrow. The moment you're in won't.",
+  "Forensic certainty is impossible. Personal integrity is not.",
+  "A leader's self-regulation is institutional infrastructure."
+];
+
+const MOODS = ['😔','😐','🙂','😌','⚡'];
+const STORE_KEY = 'daily-reset-state';
+
+let timers = {};
+let deferredPrompt = null;
+
+// ── STATE ──────────────────────────────────────────────────────────────────
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (data.day !== todayKey()) return null;
+    return data;
+  } catch { return null; }
+}
+
+function saveState() {
+  const data = {
+    day: todayKey(),
+    steps: { morning: appState.steps.morning, midday: appState.steps.midday, evening: appState.steps.evening },
+    journals: appState.journals,
+    moods: appState.moods,
+    streak: appState.streak,
+    lastCompleteDay: appState.lastCompleteDay
+  };
+  localStorage.setItem(STORE_KEY, JSON.stringify(data));
+}
+
+function computeStreak() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return 0;
+    const data = JSON.parse(raw);
+    return data.streak || 0;
+  } catch { return 0; }
+}
+
+let appState = {
+  steps: { morning: [], midday: [], evening: [] },
+  journals: {},
+  moods: { morning: null, evening: null },
+  streak: computeStreak(),
+  lastCompleteDay: null
+};
+
+function initState() {
+  const saved = loadState();
+  if (saved) {
+    appState.steps = saved.steps;
+    appState.journals = saved.journals || {};
+    appState.moods = saved.moods || { morning: null, evening: null };
+    appState.streak = saved.streak || 0;
+    appState.lastCompleteDay = saved.lastCompleteDay || null;
+  } else {
+    ['morning','midday','evening'].forEach(p => {
+      appState.steps[p] = STEPS[p].map(() => false);
+    });
+  }
+}
+
+// ── RENDER ─────────────────────────────────────────────────────────────────
+function renderSteps(phase) {
+  const container = document.getElementById('steps-' + phase);
+  container.innerHTML = '';
+  STEPS[phase].forEach((step, i) => {
+    const done = appState.steps[phase][i];
+    const el = document.createElement('div');
+    el.className = 'step' + (done ? ' done' : '');
+    el.id = `step-${phase}-${i}`;
+
+    const journalVal = appState.journals[`${phase}-${i}`] || '';
+
+    el.innerHTML = `
+      <div class="step-check">${done ? '✓' : ''}</div>
+      <div class="step-body">
+        <div class="step-title">${step.title}</div>
+        <div class="step-desc">${step.desc}</div>
+        ${step.hasTimer ? `
+          <div class="timer-block">
+            <div class="timer-display" id="td-${phase}-${i}">${formatTime(step.timerSec)}</div>
+            <button class="timer-btn" id="tbtn-${phase}-${i}" onclick="toggleTimer('${phase}',${i},${step.timerSec},event)">Start</button>
+          </div>` : ''}
+        ${step.hasJournal ? `
+          <div class="journal-block">
+            <textarea placeholder="${step.placeholder}" rows="2"
+              id="journal-${phase}-${i}"
+              oninput="saveJournal('${phase}',${i},this.value)">${journalVal}</textarea>
+          </div>` : ''}
+        <button class="mark-done-btn" onclick="markDone('${phase}',${i},event)">Mark complete ✓</button>
+      </div>
+      <div class="step-time">${step.time}</div>
+    `;
+
+    el.addEventListener('click', (e) => {
+      if (['BUTTON','TEXTAREA'].includes(e.target.tagName)) return;
+      toggleExpand(phase, i, el);
+    });
+    container.appendChild(el);
+  });
+}
+
+function toggleExpand(phase, i, el) {
+  const isExpanded = el.classList.contains('expanded');
+  document.querySelectorAll('.step.expanded').forEach(s => s.classList.remove('expanded'));
+  if (!isExpanded) el.classList.add('expanded');
+}
+
+function markDone(phase, i, e) {
+  e.stopPropagation();
+  appState.steps[phase][i] = true;
+  const el = document.getElementById(`step-${phase}-${i}`);
+  el.classList.add('done');
+  el.classList.remove('expanded');
+  el.querySelector('.step-check').textContent = '✓';
+  updateProgress(phase);
+  saveState();
+}
+
+function updateProgress(phase) {
+  const total = STEPS[phase].length;
+  const done = appState.steps[phase].filter(Boolean).length;
+  const pct = total ? (done / total * 100) : 0;
+  document.getElementById('prog-' + phase).style.width = pct + '%';
+  document.getElementById('prog-label-' + phase).textContent = `${done} / ${total}`;
+
+  const complete = done === total && total > 0;
+  document.getElementById('complete-' + phase).classList.toggle('show', complete);
+  document.getElementById('badge-' + phase).classList.toggle('show', complete);
+
+  // Check overall day complete for streak
+  if (complete) checkDayComplete();
+}
+
+function checkDayComplete() {
+  const allDone = ['morning','midday','evening'].every(p =>
+    appState.steps[p].every(Boolean)
+  );
+  if (allDone && appState.lastCompleteDay !== todayKey()) {
+    appState.lastCompleteDay = todayKey();
+    appState.streak = (appState.streak || 0) + 1;
+    document.getElementById('streakCount').textContent = appState.streak;
+    saveState();
+  }
+}
+
+// ── TIMER ──────────────────────────────────────────────────────────────────
+function toggleTimer(phase, i, totalSec, e) {
+  e.stopPropagation();
+  const key = `${phase}-${i}`;
+  const display = document.getElementById(`td-${phase}-${i}`);
+  const btn = document.getElementById(`tbtn-${phase}-${i}`);
+  if (!display || !btn) return;
+
+  if (timers[key]) {
+    clearInterval(timers[key].interval);
+    delete timers[key];
+    btn.textContent = 'Resume';
+    display.classList.remove('running');
+    return;
+  }
+
+  const current = timers[key]?.remaining ?? totalSec;
+  let remaining = current;
+  display.classList.add('running');
+  btn.textContent = 'Pause';
+
+  timers[key] = {
+    remaining,
+    interval: setInterval(() => {
+      timers[key].remaining--;
+      remaining = timers[key].remaining;
+      display.textContent = formatTime(remaining);
+      if (remaining <= 0) {
+        clearInterval(timers[key].interval);
+        delete timers[key];
+        display.classList.remove('running');
+        display.classList.add('done-flash');
+        btn.textContent = 'Done ✓';
+        setTimeout(() => display.classList.remove('done-flash'), 2000);
+        markDone(phase, i, { stopPropagation: () => {} });
+      }
+    }, 1000)
+  };
+}
+
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2,'0')}`;
+}
+
+// ── JOURNAL ────────────────────────────────────────────────────────────────
+function saveJournal(phase, i, val) {
+  appState.journals[`${phase}-${i}`] = val;
+  saveState();
+}
+
+// ── MOOD ───────────────────────────────────────────────────────────────────
+function buildMood(phase) {
+  const container = document.getElementById('mood-' + phase);
+  if (!container) return;
+  MOODS.forEach((emoji, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'mood-btn' + (appState.moods[phase] === i ? ' selected' : '');
+    btn.textContent = emoji;
+    btn.onclick = () => {
+      container.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      appState.moods[phase] = i;
+      saveState();
+    };
+    container.appendChild(btn);
+  });
+}
+
+// ── SWITCH PHASE ───────────────────────────────────────────────────────────
+function switchPhase(phase) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.phase-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('section-' + phase).classList.add('active');
+  document.getElementById('tab-' + phase).classList.add('active');
+}
+
+// ── RESET ──────────────────────────────────────────────────────────────────
+function confirmReset() {
+  if (!confirm('Start a fresh day? This will clear today\'s checkboxes.')) return;
+  ['morning','midday','evening'].forEach(p => {
+    appState.steps[p] = STEPS[p].map(() => false);
+    renderSteps(p);
+    updateProgress(p);
+  });
+  appState.journals = {};
+  appState.moods = { morning: null, evening: null };
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+  saveState();
+}
+
+// ── INSTALL PROMPT ─────────────────────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const prompt = document.getElementById('installPrompt');
+  prompt.classList.remove('hidden');
+});
+
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  dismissInstall();
+});
+
+function dismissInstall() {
+  document.getElementById('installPrompt').classList.add('hidden');
+}
+
+window.addEventListener('appinstalled', () => dismissInstall());
+
+// ── SERVICE WORKER ─────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+// ── INIT ───────────────────────────────────────────────────────────────────
+function init() {
+  const d = new Date();
+  document.getElementById('dateDisplay').textContent =
+    d.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' });
+
+  document.getElementById('streakCount').textContent = appState.streak;
+
+  const affIdx = d.getDay() % AFFIRMATIONS.length;
+  document.getElementById('affirmation').textContent = '\u201c' + AFFIRMATIONS[affIdx] + '\u201d';
+
+  ['morning','midday','evening'].forEach(phase => {
+    renderSteps(phase);
+    updateProgress(phase);
+  });
+
+  buildMood('morning');
+  buildMood('evening');
+
+  // Auto-switch to contextual phase
+  const h = d.getHours();
+  if (h >= 11 && h < 15) switchPhase('midday');
+  else if (h >= 15) switchPhase('evening');
+}
+
+initState();
+init();
+</script>
+</body>
+</html>
